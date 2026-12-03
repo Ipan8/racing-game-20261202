@@ -4,14 +4,14 @@
 
 # Serpent GP — Viper Coast Circuit
 
-A complete top-down 2D racing game for the [make.fun best racing game bounty](https://make.fun/bounty/best-racing-game-20261202-2000).
+A complete top-down 2D racing game built for the [make.fun best racing game bounty](https://make.fun/bounty/best-racing-game-20261202-2000).
 Three laps of a serpent-coil coastal circuit against three rivals, with a
 flyover bridge where the track crosses itself, drift-boost hairpins, and a
-field that stays close to the finish.
+field that stays close right to the finish.
 
-## The game
+## What it is
 
-- **The track you remember:** one ribbon of asphalt coiled like a serpent
+- **A track you remember:** one ribbon of asphalt coiled like a serpent
   around the Viper Coast — two hairpins, an S-curve, and a flyover where the
   diagonal crosses the middle straight on a bridge. The whole circuit fits
   on screen at once, so you always see the race, not just your car.
@@ -26,9 +26,9 @@ field that stays close to the finish.
   3-2-1-GO light start. Finish and the results panel shows your place, total
   time and best lap.
 
-## Play
+## How to play
 
-Open `game/index.html` in desktop Chrome (or `node serve.ts` and open
+Open `game/index.html` in desktop Chrome (or run `node serve.ts` and open
 http://localhost:8080). No network, no build step, no files outside `game/`.
 
 - Steer: `←` `→` or `A` `D`
@@ -38,7 +38,7 @@ http://localhost:8080). No network, no build step, no files outside `game/`.
 - Pause: `P` or `Esc`
 - Mute: `M`
 
-## Structure
+## How it is put together
 
 - `game/src/config.js` — tuning, palette, the circuit's control points
 - `game/src/track.js` — the spline, lap distance, the flyover crossing

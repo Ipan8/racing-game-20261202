@@ -14,7 +14,9 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const port = process.argv[2] || '8092';
 const shots = JSON.parse(readFileSync(join(root, 'shots.json'), 'utf8'));
 
-const server = spawn('node', ['serve.ts', '--port', port], { cwd: root, stdio: 'pipe' });
+const server = spawn('node', ['serve.ts', '--port', port], {
+  cwd: root, stdio: 'pipe',
+});
 await new Promise((r) => setTimeout(r, 800));
 
 const browser = await chromium.launch({
@@ -22,20 +24,24 @@ const browser = await chromium.launch({
   args: ['--no-sandbox'],
 });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
-const errors = [];
-page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
-page.on('console', (m) => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
+const problems = [];
+page.on('pageerror', (e) => problems.push('pageerror: ' + e.message));
+page.on('console', (m) => {
+  if (m.type() === 'error') problems.push('console: ' + m.text());
+});
 
 try {
   for (const shot of shots) {
-    await page.goto(`http://localhost:${port}/${shot.query}`, { waitUntil: 'load' });
+    const url = `http://localhost:${port}/${shot.query}`;
+    await page.goto(url, { waitUntil: 'load' });
     await page.waitForFunction(() => window.__shotReady === true, null, { timeout: 30000 });
     await page.waitForTimeout(300);
-    await page.screenshot({ path: join(root, 'screenshots', shot.name), type: 'jpeg', quality: 85 });
+    const out = join(root, 'screenshots', shot.name);
+    await page.screenshot({ path: out, type: 'jpeg', quality: 85 });
     console.log('captured', shot.name);
   }
-  console.log('errors:', errors.length ? errors.join(' | ') : 'none');
-  process.exitCode = errors.length === 0 ? 0 : 1;
+  console.log('errors:', problems.length ? problems.join(' | ') : 'none');
+  process.exitCode = problems.length === 0 ? 0 : 1;
 } finally {
   await browser.close();
   server.kill();

@@ -14,13 +14,16 @@ import { createRace, SCREEN_COUNTDOWN, SCREEN_FINISHED, SCREEN_PAUSED, SCREEN_RA
 import { createRenderer } from './render.js';
 import { stageShot } from './shots.js';
 
-/** The longest frame the loop catches up on; a longer stall (a hidden tab) is dropped, not replayed. */
+// The longest frame the loop catches up on; a longer stall (a hidden tab)
+// is dropped, not replayed.
 const MAX_FRAME = 0.25;
 
 const params = new URLSearchParams(window.location.search);
 const shot = params.get('shot');
 const seedParam = Number.parseInt(params.get('seed') ?? '', 10);
-const seed = Number.isInteger(seedParam) ? seedParam : Math.floor(Math.random() * 4294967296);
+const seed = Number.isInteger(seedParam)
+  ? seedParam
+  : Math.floor(Math.random() * 4294967296);
 
 const canvas = document.getElementById('game');
 const status = document.getElementById('status');
@@ -43,7 +46,8 @@ function saveBest(value) {
   try {
     window.localStorage.setItem(BEST_KEY, String(value));
   } catch {
-    // Storage can be off (private windows): the best time then lasts this visit only.
+    // Storage can be off (private windows): the best time then lasts this
+    // visit only.
   }
 }
 
@@ -82,10 +86,7 @@ function runGame() {
     }
     if (actions & ACTION_CONFIRM) {
       audio.resume();
-      if (screen === SCREEN_TITLE) {
-        race.startCountdown();
-        announce('3, 2, 1, go!');
-      } else if (screen === SCREEN_FINISHED) {
+      if (screen === SCREEN_TITLE || screen === SCREEN_FINISHED) {
         race.startCountdown();
         announce('3, 2, 1, go!');
       }
@@ -102,23 +103,25 @@ function runGame() {
   }
 
   function emitEffects() {
-    // Skid marks + smoke while the player drifts; dust off the road; a
+    // Skid marks and smoke while the player drifts; dust off the road; a
     // shake when the player goes off the road; flames on boost.
     const me = race.cars[0].state;
+    const rearX = me.x - Math.cos(me.angle) * 14;
+    const rearY = me.y - Math.sin(me.angle) * 14;
     if (me.drifting && Math.abs(me.speed) > 120) {
-      const rearX = me.x - Math.cos(me.angle) * 14;
-      const rearY = me.y - Math.sin(me.angle) * 14;
       if (prevX !== 0 || prevY !== 0) effects.addMark(prevX, prevY, rearX, rearY);
       effects.smoke(rearX, rearY, false);
     }
-    prevX = me.x - Math.cos(me.angle) * 14;
-    prevY = me.y - Math.sin(me.angle) * 14;
+    prevX = rearX;
+    prevY = rearY;
     if (me.offRoad && Math.abs(me.speed) > 60) {
       effects.dust(me.x, me.y);
       if (race.state.offRoadCar === 0) effects.addTrauma(0.25);
     }
     if (me.boostTimer > 0 && Math.abs(me.speed) > 200) {
-      effects.flame(me.x - Math.cos(me.angle) * 20, me.y - Math.sin(me.angle) * 20, me.angle);
+      const flameX = me.x - Math.cos(me.angle) * 20;
+      const flameY = me.y - Math.sin(me.angle) * 20;
+      effects.flame(flameX, flameY, me.angle);
     }
   }
 
@@ -128,11 +131,14 @@ function runGame() {
     last = now;
     handleActions();
     const screen = race.state.screen;
-    if (screen === SCREEN_COUNTDOWN || screen === SCREEN_RACE) {
-      while (accumulator >= STEP && (race.state.screen === SCREEN_COUNTDOWN || race.state.screen === SCREEN_RACE)) {
+    const racing = screen === SCREEN_COUNTDOWN || screen === SCREEN_RACE;
+    if (racing) {
+      while (accumulator >= STEP) {
+        const current = race.state.screen;
+        if (current !== SCREEN_COUNTDOWN && current !== SCREEN_RACE) break;
         const countBefore = race.state.countLight;
-        const prevScreen = race.state.screen;
-        if (race.state.screen === SCREEN_RACE) {
+        const prevScreen = current;
+        if (current === SCREEN_RACE) {
           race.step(input.drive());
         } else {
           race.step({ steer: 0, throttle: 0, brake: 0 });
@@ -152,7 +158,8 @@ function runGame() {
     const me = race.cars[0].state;
     audio.update(me.speed, me.drifting, race.state.screen === SCREEN_RACE);
     // The session's best total time, kept in this browser for the title screen.
-    if (race.state.screen === SCREEN_FINISHED && race.state.bestMs > 0 && (best === 0 || race.state.bestMs < best)) {
+    const done = race.state.screen === SCREEN_FINISHED;
+    if (done && race.state.bestMs > 0 && (best === 0 || race.state.bestMs < best)) {
       best = race.state.bestMs;
       saveBest(best);
     }

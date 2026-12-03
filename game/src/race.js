@@ -1,5 +1,5 @@
 // The race: four cars, a countdown, three laps, positions and times. The
-// screens are title -> countdown -> race -> finished, with pause over the
+// screens run title -> countdown -> race -> finished, with pause over the
 // race. Nothing here draws; render.js paints this state.
 import { CARS, LAPS, STEP } from './config.js';
 import { createCar } from './car.js';
@@ -13,7 +13,7 @@ export const SCREEN_RACE = 'race';
 export const SCREEN_PAUSED = 'paused';
 export const SCREEN_FINISHED = 'finished';
 
-/** Countdown lights: 3, 2, 1, GO — 0.8 s a light. */
+// Countdown lights: 3, 2, 1, GO — 0.8 s per light.
 const COUNT_STEP = 0.8;
 
 export function createRace(seed) {
@@ -29,9 +29,10 @@ export function createRace(seed) {
     const point = track.pointAt(track.total - back);
     const nx = Math.cos(point.angle + Math.PI / 2);
     const ny = Math.sin(point.angle + Math.PI / 2);
+    const side = gridLanes[slot] * 30;
     return {
-      x: point.x + nx * gridLanes[slot] * 30,
-      y: point.y + ny * gridLanes[slot] * 30,
+      x: point.x + nx * side,
+      y: point.y + ny * side,
       angle: point.angle,
       index: point.index,
       progress: track.total - back,
@@ -41,33 +42,29 @@ export function createRace(seed) {
   for (let i = 0; i < 4; i += 1) {
     cars.push(createCar(track, CARS[i], gridSpawn(i)));
   }
-  // Rivals: different skill, different lanes, banded to the player. The seed
-  // Rivals: different skill, different lanes, banded to the player. They
-  // brake for corners instead of drifting, so they stay on the road.
+  // The rivals: different pace, different lanes, banded to the player.
+  // They brake for corners instead of drifting, so they stay on the road.
   const rivalSkills = [0.94, 0.88, 0.82].map((s) => s + (random() - 0.5) * 0.05);
+  const rivalLanes = [0.5, -0.55, 0.15];
   for (let i = 1; i < 4; i += 1) {
     drivers.push(createDriver(track, cars[i], {
       skill: rivalSkills[i - 1],
-      lane: i === 1 ? 0.5 : i === 2 ? -0.55 : 0.15,
+      lane: rivalLanes[i - 1],
       rubber: cars[0],
       drift: false,
     }));
   }
   // The autopilot drives the player's car for the screenshots.
-  const autopilot = createDriver(track, cars[0], { skill: 0.95, lane: 0, drift: true });
+  const autopilot = createDriver(track, cars[0], {
+    skill: 0.95, lane: 0, drift: true,
+  });
 
   const state = {
     screen: SCREEN_TITLE,
-    countdown: 0,
-    countLight: 3,
-    raceTime: 0,
-    positions: [0, 1, 2, 3],
-    playerPos: 4,
-    bestMs: 0,
-    events: 0,
-    driftCar: -1,
-    boostCar: -1,
-    offRoadCar: -1,
+    countdown: 0, countLight: 3, raceTime: 0,
+    positions: [0, 1, 2, 3], playerPos: 4,
+    bestMs: 0, events: 0,
+    driftCar: -1, boostCar: -1, offRoadCar: -1,
   };
 
   function reset() {
@@ -101,8 +98,8 @@ export function createRace(seed) {
     state.playerPos = order.indexOf(0) + 1;
   }
 
+  // Cheap circle push-apart so cars cannot drive through each other.
   function separateCars() {
-    // Cheap circle push-apart so cars cannot drive through each other.
     for (let i = 0; i < 4; i += 1) {
       for (let j = i + 1; j < 4; j += 1) {
         const a = cars[i].state;
@@ -126,8 +123,8 @@ export function createRace(seed) {
     }
   }
 
-  /** One fixed step. `player` is { steer, throttle, brake } (ignored on the
-   *  title screen). Returns event flags for the frame (see car.js). */
+  // One fixed step. `player` is { steer, throttle, brake } (ignored on the
+  // title screen). Returns the event flags for the frame (see car.js).
   function step(player) {
     state.events = 0;
     state.driftCar = -1;
@@ -147,12 +144,12 @@ export function createRace(seed) {
     if (state.screen !== SCREEN_RACE) return 0;
     state.raceTime += STEP;
 
-    // Player.
+    // The player.
     const ev0 = cars[0].step(STEP, player, state.raceTime);
     if (ev0 & 1) state.driftCar = 0;
     if (ev0 & 2) state.boostCar = 0;
     if (ev0 & 4) state.offRoadCar = 0;
-    // Rivals.
+    // The rivals.
     for (let i = 1; i < 4; i += 1) {
       const ev = cars[i].step(STEP, drivers[i - 1].drive(), state.raceTime);
       if (ev & 1) state.driftCar = i;
@@ -184,14 +181,7 @@ export function createRace(seed) {
   }
 
   return {
-    track,
-    cars,
-    drivers,
-    autopilot,
-    state,
-    reset,
-    startCountdown,
-    step,
-    sortPositions,
+    track, cars, drivers, autopilot, state,
+    reset, startCountdown, step, sortPositions,
   };
 }

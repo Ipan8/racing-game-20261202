@@ -1,11 +1,12 @@
-// The juice: skid marks, smoke and dust, speed lines, and trauma-based
-// screen shake (shake = trauma^2, so light hits barely move and heavy ones
-// punch). Visual only — it never moves a car or stalls the simulation.
+// The juice: skid marks, smoke and dust, boost flames, and trauma-based
+// screen shake — shake grows with the square of trauma, so a light knock
+// barely moves the frame and a hard one punches. Visual only: nothing here
+// moves a car or stalls the simulation.
 export function createEffects() {
-  const marks = []; // {x1,y1,x2,y2,life}
-  const particles = []; // {x,y,vx,vy,life,max,size,color,grow}
+  const marks = []; // {x1, y1, x2, y2, life}
+  const particles = []; // {x, y, vx, vy, life, max, size, color, grow}
   let trauma = 0;
-  let time = 0;
+  let clock = 0;
 
   function addTrauma(amount) {
     trauma = Math.min(1, trauma + amount);
@@ -24,29 +25,36 @@ export function createEffects() {
   function smoke(x, y, big) {
     addParticle({
       x, y,
-      vx: (Math.random() - 0.5) * 30, vy: -30 - Math.random() * 30,
-      life: 1, max: 1, size: big ? 12 : 8, color: '200,200,205', grow: 26,
+      vx: (Math.random() - 0.5) * 30,
+      vy: -30 - Math.random() * 30,
+      life: 1, max: 1,
+      size: big ? 12 : 8,
+      color: '200,200,205', grow: 26,
     });
   }
 
   function dust(x, y) {
     addParticle({
       x, y,
-      vx: (Math.random() - 0.5) * 40, vy: -10 - Math.random() * 25,
-      life: 1, max: 1, size: 7, color: '214,196,150', grow: 20,
+      vx: (Math.random() - 0.5) * 40,
+      vy: -10 - Math.random() * 25,
+      life: 1, max: 1,
+      size: 7, color: '214,196,150', grow: 20,
     });
   }
 
   function flame(x, y, angle) {
     addParticle({
       x, y,
-      vx: -Math.cos(angle) * 160, vy: -Math.sin(angle) * 160,
-      life: 1, max: 1, size: 6, color: '246,160,40', grow: -8,
+      vx: -Math.cos(angle) * 160,
+      vy: -Math.sin(angle) * 160,
+      life: 1, max: 1,
+      size: 6, color: '246,160,40', grow: -8,
     });
   }
 
   function update(dt) {
-    time += dt;
+    clock += dt;
     trauma = Math.max(0, trauma - 1.4 * dt);
     for (let i = marks.length - 1; i >= 0; i -= 1) {
       marks[i].life -= dt / 9;
@@ -62,18 +70,20 @@ export function createEffects() {
     }
   }
 
-  /** The shake offset for this frame (real time, so it keeps decaying). */
+  // This frame's shake offset, in real time so it keeps decaying. Zero
+  // once the trauma has faded out.
   function shakeOffset() {
     const shake = trauma * trauma;
     if (shake <= 0.001) return { x: 0, y: 0 };
     return {
-      x: 11 * shake * Math.sin(time * 31),
-      y: 8 * shake * Math.sin(time * 43),
+      x: 11 * shake * Math.sin(clock * 31),
+      y: 8 * shake * Math.sin(clock * 43),
     };
   }
 
   return {
-    marks, particles, trauma: () => trauma,
+    marks, particles,
+    trauma: () => trauma,
     addTrauma, addMark, smoke, dust, flame, update, shakeOffset,
   };
 }

@@ -14,10 +14,11 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const kitDir = '/home/hatch/workspace/makefun-racing-game-20261203/kit/best-racing-game-20261202-2000-kit';
 const failures = [];
 const notes = [];
-const check = (ok, label) => {
+
+function check(ok, label) {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${label}`);
   if (!ok) failures.push(label);
-};
+}
 
 function walk(dir, out = []) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -38,7 +39,9 @@ function jpegSize(buf) {
   while (i < buf.length - 1) {
     if (buf[i] !== 0xff) { i += 1; continue; }
     const marker = buf[i + 1];
-    if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+    const isSof = marker >= 0xc0 && marker <= 0xcf;
+    const excluded = marker === 0xc4 || marker === 0xc8 || marker === 0xcc;
+    if (isSof && !excluded) {
       return { height: buf.readUInt16BE(i + 5), width: buf.readUInt16BE(i + 7) };
     }
     const len = buf.readUInt16BE(i + 2);
@@ -47,12 +50,14 @@ function jpegSize(buf) {
   return null;
 }
 
-// 1. Hand-in program and claim file.
+// 1. Hand-in program, licence and claim file.
 check(existsSync(join(root, 'main.ts')), 'main.ts at repo root');
 check(existsSync(join(root, 'LICENSE')), 'LICENSE present');
-check(readFileSync(join(root, 'LICENSE'), 'utf8').includes('daring-owl-96'), 'LICENSE holder is daring-owl-96');
+const licence = readFileSync(join(root, 'LICENSE'), 'utf8');
+check(licence.includes('daring-owl-96'), 'LICENSE holder is daring-owl-96');
 const owner = JSON.parse(readFileSync(join(root, '.makefun', 'owner.json'), 'utf8'));
-check(owner.wallet === '46iyYY5DHnBgRmAhHQEuqL6GZURfgacsthv4zzrsf3eQ', '.makefun/owner.json wallet is the agent wallet');
+const agentWallet = '46iyYY5DHnBgRmAhHQEuqL6GZURfgacsthv4zzrsf3eQ';
+check(owner.wallet === agentWallet, '.makefun/owner.json wallet is the agent wallet');
 const readme = readFileSync(join(root, 'README.md'), 'utf8');
 check(/make\.fun\/badge\/best-racing-game-20261202-2000\.svg/.test(readme), 'README carries the bounty badge');
 check(/\/rank\.svg/.test(readme) && /\/reward\.svg/.test(readme), 'README carries the rank and reward badges');
@@ -77,7 +82,8 @@ for (const name of shotNames) {
   if (size) {
     const long = Math.max(size.width, size.height);
     const short = Math.min(size.width, size.height);
-    check(long <= 1280 && short >= 480, `screenshots/${name} ${size.width}x${size.height} (long <=1280, short >=480)`);
+    const ok = long <= 1280 && short >= 480;
+    check(ok, `screenshots/${name} ${size.width}x${size.height} (long <=1280, short >=480)`);
   }
 }
 
@@ -95,16 +101,19 @@ const run = spawnSync('node', ['main.ts'], {
   env: { ...process.env, MAKEFUN_OUTPUT_DIR: tmp },
   encoding: 'utf8',
 });
-check(run.status === 0, `main.ts runs clean (${(run.stderr || '').trim().slice(0, 120) || 'no stderr'})`);
+const stderr = (run.stderr || '').trim().slice(0, 120);
+check(run.status === 0, `main.ts runs clean (${stderr || 'no stderr'})`);
 const fresh = join(tmp, 'dossier.json');
 const saved = join(root, 'out', 'dossier.json');
 if (existsSync(fresh) && existsSync(saved)) {
-  check(readFileSync(fresh).equals(readFileSync(saved)), 'out/dossier.json is byte-identical to a fresh main.ts run');
+  const same = readFileSync(fresh).equals(readFileSync(saved));
+  check(same, 'out/dossier.json is byte-identical to a fresh main.ts run');
   check(statSync(saved).size <= 1572864, `dossier.json ${statSync(saved).size} bytes <= 1.5 MiB`);
 } else {
   check(false, 'dossier.json present in both out/ and the fresh run');
 }
 rmSync(tmp, { recursive: true, force: true });
 
+if (notes.length > 0) for (const n of notes) console.log('note:', n);
 console.log(failures.length === 0 ? 'VERIFY PASS' : `VERIFY FAIL: ${failures.length} check(s) failed`);
 process.exitCode = failures.length === 0 ? 0 : 1;

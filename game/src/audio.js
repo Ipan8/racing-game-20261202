@@ -1,8 +1,8 @@
-// Sound, synthesised with WebAudio — no sound files. The engine is a
-// sawtooth whose pitch follows speed; skids are filtered noise; the
-// countdown beeps and the finish plays a short arpeggio. Everything is
-// guarded: with no AudioContext (headless, or before the first gesture)
-// the game stays silent and keeps working.
+// Sound, synthesised live with WebAudio — no sound files at all. The
+// engine is a sawtooth whose pitch follows the car's speed; skids are
+// filtered noise; the countdown beeps and the finish plays a short
+// arpeggio. Everything is guarded: with no AudioContext (headless, or
+// before the first gesture) the game stays silent and keeps working.
 export function createAudio() {
   let ctx = null;
   let engine = null;
@@ -22,14 +22,14 @@ export function createAudio() {
       engine.frequency.value = 60;
       engineGain = ctx.createGain();
       engineGain.gain.value = 0;
-      const filter = ctx.createBiquadFilter();
-      filter.type = 'lowpass';
-      filter.frequency.value = 900;
-      engine.connect(filter);
-      filter.connect(engineGain);
+      const lowpass = ctx.createBiquadFilter();
+      lowpass.type = 'lowpass';
+      lowpass.frequency.value = 900;
+      engine.connect(lowpass);
+      lowpass.connect(engineGain);
       engineGain.connect(ctx.destination);
       engine.start();
-      // Skid: a looping noise buffer through a bandpass.
+      // Skid: a looping noise buffer through a bandpass filter.
       const len = ctx.sampleRate * 0.5;
       const buffer = ctx.createBuffer(1, len, ctx.sampleRate);
       const data = buffer.getChannelData(0);
@@ -71,27 +71,32 @@ export function createAudio() {
       g.connect(ctx.destination);
       osc.start(t);
       osc.stop(t + dur + 0.02);
-    } catch { /* silent */ }
+    } catch { /* stay silent */ }
+  }
+
+  function silenceGains() {
+    if (engineGain) engineGain.gain.value = 0;
+    if (skidGain) skidGain.gain.value = 0;
   }
 
   return {
     resume,
     toggleMute() {
       muted = !muted;
-      if (engineGain) engineGain.gain.value = 0;
-      if (skidGain) skidGain.gain.value = 0;
+      silenceGains();
       return muted;
     },
-    /** Call every frame with the player's speed (px/s) and drift state. */
+    // Call every frame with the player's speed (px/s) and drift state.
     update(speed, drifting, running) {
       if (!ensure() || muted) return;
       try {
         if (ctx.state === 'suspended') return;
-        const target = running ? 0.045 + Math.min(0.05, Math.abs(speed) / 9000) : 0;
-        engineGain.gain.setTargetAtTime(target, ctx.currentTime, 0.08);
-        engine.frequency.setTargetAtTime(55 + Math.abs(speed) * 0.32, ctx.currentTime, 0.06);
+        const loud = running ? 0.045 + Math.min(0.05, Math.abs(speed) / 9000) : 0;
+        engineGain.gain.setTargetAtTime(loud, ctx.currentTime, 0.08);
+        const pitch = 55 + Math.abs(speed) * 0.32;
+        engine.frequency.setTargetAtTime(pitch, ctx.currentTime, 0.06);
         skidGain.gain.setTargetAtTime(drifting ? 0.06 : 0, ctx.currentTime, 0.05);
-      } catch { /* silent */ }
+      } catch { /* stay silent */ }
     },
     countBeep(final) {
       beep(final ? 880 : 440, final ? 0.35 : 0.16, 0);
